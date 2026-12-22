@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="0.1.6">
+<meta name="app-version" content="0.2.0">
 <meta name="theme-color" content="#1B222C">
 <meta name="description" content="アカウントIDとパスワードを端末内で暗号化して保管するPWA">
 <title>Pass Vault</title>
@@ -144,9 +144,11 @@
             <div class="pw-row">
               <input type="password" id="f-password" required>
               <button type="button" id="btn-toggle-pw" class="icon-btn" aria-label="表示切替">👁</button>
-              <button type="button" id="btn-gen-pw" class="icon-btn" aria-label="生成">🎲</button>
             </div>
-            <div id="pw-strength" class="pw-strength"></div>
+          </label>
+          <label class="field">
+            <span>設定日 <em>パスワード変更時に自動更新</em></span>
+            <input type="date" id="f-passwordChangedAt">
           </label>
           <label class="field">
             <span>カテゴリ</span>
@@ -160,10 +162,6 @@
           <details class="security-details">
             <summary>セキュリティ情報（任意）</summary>
 
-            <label class="field">
-              <span>パスワード変更日</span>
-              <input type="date" id="f-passwordChangedAt">
-            </label>
             <label class="field">
               <span>有効期限／更新目安日</span>
               <input type="date" id="f-expiresAt">
@@ -274,7 +272,6 @@
   <script src="storage.js"></script>
   <script src="qrcode.js"></script>
   <script src="qrscan.js"></script>
-  <script src="generator.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

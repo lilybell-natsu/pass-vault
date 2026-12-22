@@ -9,7 +9,6 @@
   let blob = null;          // localStorageに保存されている全体構造
   let vaultKeyBytes = null; // 復号後の vaultKey（メモリ上のみ）
   let entries = [];         // 復号済みエントリ配列
-  let expandedId = null;    // 一覧で開いているカード
   let autoLockMs = 5 * 60 * 1000;
   let idleTimer = null;
   let pendingRotate = null; // 再発行フロー中の一時データ
@@ -133,7 +132,6 @@
   function lockNow() {
     vaultKeyBytes = null;
     entries = [];
-    expandedId = null;
     PassVaultQrScan.stop();
     clearTimeout(idleTimer);
     $('#lock-scan-area').classList.add('hidden');
@@ -235,6 +233,19 @@
     filtered.forEach((entry) => list.appendChild(buildEntryCard(entry)));
   }
 
+  // 設定日: 手動/自動で記録した passwordChangedAt を優先、なければ最終更新日
+  function setDateOf(entry) {
+    const d = entry.passwordChangedAt || (entry.updatedAt || '').slice(0, 10);
+    return d ? d.replace(/-/g, '/') : '—';
+  }
+
+  function todayStr() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  // カードは展開操作なしで、ID・パスワード・URLを常に表示し、それぞれにコピーボタンを置く
   function buildEntryCard(entry) {
     const card = document.createElement('div');
     card.className = 'entry-card';
@@ -243,57 +254,46 @@
     const top = document.createElement('div');
     top.className = 'entry-top';
     top.innerHTML = `
-      <div>
-        <div class="entry-name">${escapeHtml(entry.serviceName || '(名称未設定)')}</div>
-        <div class="entry-sub">${escapeHtml(entry.loginId || '')}</div>
+      <div class="entry-title">
+        <span class="entry-name">${escapeHtml(entry.serviceName || '(名称未設定)')}</span>
+        ${entry.category ? `<span class="entry-chip">${escapeHtml(entry.category)}</span>` : ''}
       </div>
-      ${entry.category ? `<span class="entry-chip">${escapeHtml(entry.category)}</span>` : ''}
     `;
-    top.addEventListener('click', () => {
-      expandedId = expandedId === entry.id ? null : entry.id;
-      renderList();
-    });
+    const editBtn = document.createElement('button');
+    editBtn.className = 'edit-btn';
+    editBtn.textContent = '編集';
+    editBtn.addEventListener('click', () => openEditModal(entry));
+    top.appendChild(editBtn);
     card.appendChild(top);
 
-    if (expandedId === entry.id) {
-      card.appendChild(buildEntryDetail(entry));
-    }
+    const rows = document.createElement('div');
+    rows.className = 'entry-rows';
+    rows.appendChild(buildCopyRow('ID', entry.loginId));
+    rows.appendChild(buildPasswordRow(entry.password));
+    if (entry.url) rows.appendChild(buildCopyRow('URL', entry.url));
+    card.appendChild(rows);
+
+    const foot = document.createElement('div');
+    foot.className = 'entry-foot';
+    foot.textContent = `設定日 ${setDateOf(entry)}`;
+    card.appendChild(foot);
+
     return card;
   }
 
-  function buildEntryDetail(entry) {
-    const wrap = document.createElement('div');
-    wrap.className = 'entry-rows';
-
-    wrap.appendChild(buildCopyRow('ID', entry.loginId));
-    wrap.appendChild(buildPasswordRow(entry.password));
-    if (entry.url) wrap.appendChild(buildLinkRow(entry.url));
-    if (entry.memo) wrap.appendChild(buildTextRow('メモ', entry.memo));
-    if (entry.passwordChangedAt) wrap.appendChild(buildTextRow('変更日', entry.passwordChangedAt));
-    if (entry.expiresAt) wrap.appendChild(buildTextRow('有効期限', entry.expiresAt));
-
-    const actions = document.createElement('div');
-    actions.className = 'entry-actions';
-    const editBtn = document.createElement('button');
-    editBtn.className = 'btn btn-secondary btn-small';
-    editBtn.textContent = '編集';
-    editBtn.addEventListener('click', (e) => { e.stopPropagation(); openEditModal(entry); });
-    actions.appendChild(editBtn);
-    wrap.appendChild(actions);
-
-    wrap.addEventListener('click', (e) => e.stopPropagation());
-    return wrap;
+  function makeCopyBtn(value, autoClear) {
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.textContent = 'コピー';
+    btn.addEventListener('click', () => copyToClipboard(value, autoClear, btn));
+    return btn;
   }
 
   function buildCopyRow(label, value) {
     const row = document.createElement('div');
     row.className = 'entry-row';
     row.innerHTML = `<span class="row-label">${label}</span><span class="row-value">${escapeHtml(value || '')}</span>`;
-    const btn = document.createElement('button');
-    btn.textContent = '📋';
-    btn.title = 'コピー';
-    btn.addEventListener('click', () => copyToClipboard(value, false));
-    row.appendChild(btn);
+    row.appendChild(makeCopyBtn(value, false));
     return row;
   }
 
@@ -304,51 +304,54 @@
     const valEl = row.querySelector('.row-value');
 
     const toggleBtn = document.createElement('button');
-    toggleBtn.textContent = '👁';
-    toggleBtn.title = '表示切替';
+    toggleBtn.className = 'peek-btn';
+    toggleBtn.textContent = '表示';
     toggleBtn.addEventListener('click', () => {
       const masked = valEl.dataset.masked === '1';
       valEl.textContent = masked ? password : '••••••••';
       valEl.dataset.masked = masked ? '0' : '1';
+      toggleBtn.textContent = masked ? '隠す' : '表示';
     });
 
-    const copyBtn = document.createElement('button');
-    copyBtn.textContent = '📋';
-    copyBtn.title = 'コピー（20秒後に自動クリア）';
-    copyBtn.addEventListener('click', () => copyToClipboard(password, true));
-
     row.appendChild(toggleBtn);
-    row.appendChild(copyBtn);
+    row.appendChild(makeCopyBtn(password, true));
     return row;
   }
 
-  function buildLinkRow(url) {
-    const row = document.createElement('div');
-    row.className = 'entry-row';
-    row.innerHTML = `<span class="row-label">URL</span><span class="row-value"></span>`;
-    const a = document.createElement('a');
-    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = url;
-    a.style.color = 'inherit';
-    row.querySelector('.row-value').appendChild(a);
-    return row;
-  }
-
-  function buildTextRow(label, value) {
-    const row = document.createElement('div');
-    row.className = 'entry-row';
-    row.innerHTML = `<span class="row-label">${label}</span><span class="row-value">${escapeHtml(value)}</span>`;
-    return row;
+  // navigator.clipboard が使えない環境向けの代替コピー
+  function legacyCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
   }
 
   let clipboardClearTimer = null;
-  async function copyToClipboard(text, autoClear) {
+  async function copyToClipboard(text, autoClear, btn) {
     if (!text) return;
+    let ok = false;
     try {
       await navigator.clipboard.writeText(text);
-      toast(autoClear ? 'コピーしました（20秒後に自動クリア）' : 'コピーしました');
+      ok = true;
     } catch (e) {
+      ok = legacyCopy(text);
+    }
+    if (!ok) {
       toast('コピーに失敗しました');
       return;
+    }
+    toast(autoClear ? 'コピーしました（20秒後に自動クリア）' : 'コピーしました');
+    if (btn) {
+      btn.textContent = '✓';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'コピー'; btn.classList.remove('copied'); }, 1200);
     }
     if (autoClear) {
       clearTimeout(clipboardClearTimer);
@@ -401,10 +404,12 @@
     $('#f-password').type = 'password';
     $('#f-category').value = entry.category || '';
     $('#f-memo').value = entry.memo || '';
-    $('#f-passwordChangedAt').value = entry.passwordChangedAt || '';
+    // 設定日: 既存エントリは記録値（無ければ最終更新日）、新規は今日
+    $('#f-passwordChangedAt').value = entry.passwordChangedAt || (entry.updatedAt || '').slice(0, 10) || todayStr();
+    formOriginalPassword = entry.password || '';
+    setDateTouched = false;
     $('#f-expiresAt').value = entry.expiresAt || '';
     $('#f-twoFA').value = entry.twoFABackupCodes || '';
-    updatePwStrength();
 
     $('#secret-questions-list').innerHTML = '';
     (entry.secretQuestions || []).forEach((qa) => addQuestionRow(qa.question, qa.answer));
@@ -439,12 +444,14 @@
 
   function escapeAttr(s) { return escapeHtml(s || ''); }
 
-  function updatePwStrength() {
-    const pw = $('#f-password').value;
-    const el = $('#pw-strength');
-    if (!pw) { el.textContent = ''; return; }
-    const s = PassVaultGenerator.estimateStrength(pw);
-    el.textContent = `強度: ${s.label}`;
+  // パスワードを書き換えたら、設定日を手動で触っていない限り今日に自動更新
+  let formOriginalPassword = '';
+  let setDateTouched = false;
+  function onFormPasswordInput() {
+    if (setDateTouched) return;
+    if ($('#f-password').value !== formOriginalPassword) {
+      $('#f-passwordChangedAt').value = todayStr();
+    }
   }
 
   function readFormEntry() {
@@ -487,7 +494,6 @@
 
     await persistEntries();
     closeModal('#modal-entry');
-    expandedId = data.id;
     renderList();
     toast('保存しました');
   }
@@ -498,7 +504,6 @@
     entries = entries.filter((x) => x.id !== id);
     await persistEntries();
     closeModal('#modal-entry');
-    expandedId = null;
     renderList();
     toast('削除しました');
   }
@@ -581,15 +586,11 @@
     $('#search-input').addEventListener('input', renderList);
 
     $('#entry-form').addEventListener('submit', submitEntryForm);
-    $('#f-password').addEventListener('input', updatePwStrength);
+    $('#f-password').addEventListener('input', onFormPasswordInput);
+    $('#f-passwordChangedAt').addEventListener('input', () => { setDateTouched = true; });
     $('#btn-toggle-pw').addEventListener('click', () => {
       const f = $('#f-password');
       f.type = f.type === 'password' ? 'text' : 'password';
-    });
-    $('#btn-gen-pw').addEventListener('click', () => {
-      $('#f-password').value = PassVaultGenerator.generate({ length: 18 });
-      $('#f-password').type = 'text';
-      updatePwStrength();
     });
     $('#btn-delete-entry').addEventListener('click', deleteCurrentEntry);
     $('#btn-add-question').addEventListener('click', () => addQuestionRow());

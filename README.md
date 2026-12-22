@@ -30,7 +30,6 @@ Spending-Log / Fuel-Log / Home-Docs の姉妹プロジェクト。
 | `qrcode.js` | QRコード生成（`vendor/qrcode-gen.lib.js` を使用） |
 | `qrscan.js` | カメラ起動＋QR読み取り、画像ファイルからのQR読み取り（`vendor/jsqr.lib.js` を使用） |
 | `storage.js` | `localStorage` の読み書き |
-| `generator.js` | 登録アカウント用パスワードの生成・強度判定 |
 | `vendor/qrcode-gen.lib.js` | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)（MIT License） |
 | `vendor/jsqr.lib.js` | [jsQR](https://github.com/cozmo/jsQR)（MIT License） |
 | `manifest.json` / `sw.js` / `icons/` | PWA化（service workerはnetwork-first） |

@@ -1,5 +1,5 @@
 // sw.js — network-first キャッシュ戦略（姉妹プロジェクトと同方針。stale cacheを避ける）
-const CACHE_NAME = 'pass-vault-v7';
+const CACHE_NAME = 'pass-vault-v8';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,6 @@ const CORE_ASSETS = [
   './storage.js',
   './qrcode.js',
   './qrscan.js',
-  './generator.js',
   './vendor/qrcode-gen.lib.js',
   './vendor/jsqr.lib.js',
   './manifest.json',
