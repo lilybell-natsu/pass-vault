@@ -131,6 +131,10 @@ h1,h2,h3{ margin:0; }
 
 /* ---------- lock scan ---------- */
 #lock-form-area .btn + .btn{ margin-top:10px; }
+.reset-link{
+  display:block; margin:28px auto 0; background:none; border:none;
+  color:var(--ink-faint); font-size:12.5px; text-decoration:underline; cursor:pointer;
+}
 #lock-video{ width:100%; border-radius:12px; background:#000; margin-bottom:12px; aspect-ratio:1/1; object-fit:cover; }
 #lock-input{
   width:100%; resize:vertical; border:1px solid var(--line); border-radius:10px;

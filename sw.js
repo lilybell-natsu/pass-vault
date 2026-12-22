@@ -1,5 +1,5 @@
 // sw.js — network-first キャッシュ戦略（姉妹プロジェクトと同方針。stale cacheを避ける）
-const CACHE_NAME = 'pass-vault-v8';
+const CACHE_NAME = 'pass-vault-v9';
 const CORE_ASSETS = [
   './',
   './index.html',

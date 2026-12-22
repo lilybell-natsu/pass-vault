@@ -129,6 +129,19 @@
   }
   function hideLockError() { $('#lock-error').classList.add('hidden'); }
 
+  // ロック画面からの初期化（アクセスキーを失った場合の最終手段）。保存データは完全に消える
+  function resetVault() {
+    if (!confirm('この端末に保存されたすべてのデータを削除し、最初からやり直します。\n削除したデータは元に戻せません。よろしいですか？')) return;
+    const typed = prompt('確認のため「初期化」と入力してください。');
+    if (typed === null) return;
+    if (typed.trim() !== '初期化') {
+      toast('入力が一致しないため中止しました');
+      return;
+    }
+    try { localStorage.removeItem(PassVaultStorage.KEY); } catch (e) { /* noop */ }
+    location.reload();
+  }
+
   function lockNow() {
     vaultKeyBytes = null;
     entries = [];
@@ -573,6 +586,7 @@
     $('#lock-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) tryUnlock($('#lock-input').value);
     });
+    $('#btn-reset-vault').addEventListener('click', resetVault);
     $('#btn-scan-start').addEventListener('click', startLockScan);
     $('#btn-scan-cancel').addEventListener('click', cancelLockScan);
     $('#f-scan-image').addEventListener('change', (e) => {
